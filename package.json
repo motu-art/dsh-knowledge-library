@@ -1,6 +1,6 @@
 {
   "name": "@deepseek-ai/dsh-knowledge-library",
-  "description": "Save cited video research in workspace and personal knowledge libraries.",
+  "description": "A DeepSeek Harness knowledge library for timestamped video sources, evidence history, and sharing across workspaces.",
   "version": "0.2.3-alpha.4",
   "publishConfig": {
     "access": "public"

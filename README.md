@@ -1,5 +1,5 @@
 ---
-description: "Organize timestamped video evidence and reuse reviewed entries across workspaces."
+description: "A DeepSeek Harness knowledge library for timestamped video sources, evidence history, and sharing across workspaces."
 kind: "package-bundle"
 ---
 
@@ -9,7 +9,11 @@ English | [中文](README.zh.md)
 
 ## Summary
 
-Collect video research, keep source excerpts with each claim, and reuse reviewed entries across workspaces. The library is opt-in for the Web profile and includes a GEO skill. Each workspace starts with its own private collection.
+Collect public YouTube transcripts in conversation and review their evidence in the **Knowledge library** sidebar of DeepSeek Harness (DSH) Web. The bundled GEO skill helps turn excerpts into claims with source timestamps. Each registered workspace starts with a private collection.
+
+- Search titles, claims, and evidence, or open an entry to inspect a previous revision and jump to its original video timestamp.
+- Share a reviewed revision to your personal library. Mount that library in another workspace when you want its shared entries to appear.
+- Browse, filter, and manage saved knowledge directly in DSH Web. To collect and organize a new source through chat, configure a model first.
 
 ## Table of Contents
 
@@ -25,7 +29,9 @@ Collect video research, keep source excerpts with each claim, and reuse reviewed
 <a id="use-this-package"></a>
 ## Use this package
 
-Work with the plugin source here. Build and test it in a separate checkout of the compatible DSH source. Use Node.js `^24.22.3 || >=26.13.1` and pnpm `11.28.5`, as required by the pinned DSH build.
+### Build and enable
+
+Run these commands from this repository’s root. The build targets DSH `0.2.3-alpha.4` and uses Node.js `^24.22.3 || >=26.13.1` and pnpm `11.28.5`.
 
 ```sh
 git clone https://github.com/deepseek-ai/deepseek-harness.git ../dsh-knowledge-build
@@ -34,16 +40,29 @@ node scripts/stage-in-dsh.mjs ../dsh-knowledge-build
 cd ../dsh-knowledge-build
 pnpm install --frozen-lockfile
 pnpm run build:artifacts
+node apps/cli/lib/bin.js plugin --profile web add "link:$PWD/packages/experimental/knowledge-library" --offline --ignore-scripts
+node apps/cli/lib/bin.js web
+```
+
+### Try the GEO example
+
+1. Open a registered workspace, then start a conversation. Give the agent the [workshop video](https://www.youtube.com/watch?v=b_Fz1-fdNNE) and its [publisher transcript](https://fridgeatx.com/fridgeside/optimize-your-website-for-ai-search-an-aeo-geo-workshop/). Ask it to save one GEO claim with an exact quote and a timestamp.
+2. Open **Knowledge library** in the sidebar. Search the workspace library for the claim, open it, and follow its timestamp to check the source.
+3. Select **Share latest version to personal library**. In another workspace, open **Personal library** and mount it to retrieve the shared entry.
+
+The same sharing controls are available in conversation. Use `/knowledge share <entry-id>` to copy the latest saved revision from its original workspace. Use `/knowledge mount` or `/knowledge unmount` to control personal results in the current workspace. Share again when you want to copy a later revision.
+
+If collection cannot find evidence, provide a public publisher transcript with links to timestamps in the same YouTube video. The library keeps existing records when it cannot retrieve or parse the transcript.
+
+### Verify the build
+
+From the built DSH checkout, run the Web integration check and the keyless session replay. The integration check covers source import, workspace isolation, sharing, and persistence across restarts.
+
+```sh
 pnpm run build:check
 pnpm run test:e2e packages/experimental/knowledge-library/tests/web.e2e.ts
 pnpm run test:snapshot -t knowledge-library
 ```
-
-After building, run `node apps/cli/lib/bin.js plugin --profile web add "link:$PWD/packages/experimental/knowledge-library" --offline --ignore-scripts` from the DSH checkout and launch `node apps/cli/lib/bin.js web`. When collecting a public YouTube video, include its publisher’s timestamped transcript when needed, such as the [Red Fridge Society workshop](https://fridgeatx.com/fridgeside/optimize-your-website-for-ai-search-an-aeo-geo-workshop/).
-
-Open **Knowledge library** in the left sidebar, then select a workspace. Search titles, claims, and evidence, or open an entry to browse its revisions and timestamped citations. Use **Share latest version to personal library** to copy the latest workspace revision and its evidence. In another workspace, choose **Personal library** and mount it to see the shared entries.
-
-Ask what changed or request an earlier version of an entry. Use `/knowledge share <entry-id>` to copy the reviewed entry and its current evidence to your personal library. Use `/knowledge mount` or `/knowledge unmount` in each workspace to control personal results there. To share a later revision, run the share command again from the originating workspace.
 
 -----
 

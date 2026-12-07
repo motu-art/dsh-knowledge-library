@@ -1,5 +1,5 @@
 ---
-description: "整理带时间戳的视频证据，在多个工作区复用已审阅条目。"
+description: "DeepSeek Harness 知识库插件，支持带时间戳的视频证据、历史版本及跨工作区共享。"
 kind: "package-bundle"
 ---
 
@@ -9,7 +9,11 @@ kind: "package-bundle"
 
 ## 概述
 
-收录视频资料，为每条主张保留来源片段，并在多个工作区复用已审阅的条目。知识库可在 Web profile 中按需启用，并内置 GEO Skill。每个工作区默认使用自己的私有库。
+在 DeepSeek Harness（DSH）的对话中收录公开 YouTube 逐字稿，再从 Web 左侧的**知识库**核查证据。内置 GEO Skill 可将逐字摘录整理成带来源和时间戳的主张。每个已注册的工作区默认拥有自己的私有库。
+
+- 搜索标题、主张或证据。打开条目可查看历史版本，也能直接跳到原视频的对应时间。
+- 将审阅过的版本共享到个人库。在另一个工作区挂载个人库后，即可查看共享条目。
+- 浏览、检索和管理已保存的知识可直接在 DSH Web 完成。通过对话收录和整理新资料前，需要先配置模型。
 
 ## 目录
 
@@ -25,7 +29,9 @@ kind: "package-bundle"
 <a id="use-this-package"></a>
 ## 使用此包
 
-在此仓库维护插件源码，在独立的兼容 DSH 检出目录中构建和测试。使用满足 DSH 要求的 Node.js `^24.22.3 || >=26.13.1` 和 pnpm `11.28.5`。
+### 构建与启用
+
+在本仓库根目录执行以下命令。构建目标为 DSH `0.2.3-alpha.4`，使用 Node.js `^24.22.3 || >=26.13.1` 和 pnpm `11.28.5`。
 
 ```sh
 git clone https://github.com/deepseek-ai/deepseek-harness.git ../dsh-knowledge-build
@@ -34,16 +40,29 @@ node scripts/stage-in-dsh.mjs ../dsh-knowledge-build
 cd ../dsh-knowledge-build
 pnpm install --frozen-lockfile
 pnpm run build:artifacts
+node apps/cli/lib/bin.js plugin --profile web add "link:$PWD/packages/experimental/knowledge-library" --offline --ignore-scripts
+node apps/cli/lib/bin.js web
+```
+
+### 试用 GEO 示例
+
+1. 在已注册的工作区里新建对话，把[工作坊视频](https://www.youtube.com/watch?v=b_Fz1-fdNNE)和[发布方逐字稿](https://fridgeatx.com/fridgeside/optimize-your-website-for-ai-search-an-aeo-geo-workshop/)交给助手，请它保存一条 GEO 主张，并附原文摘录和时间戳。
+2. 打开左侧**知识库**，在工作区私有库里搜索这条主张，再打开条目，点击时间戳核对原始证据。
+3. 点击**共享最新版本到个人库**。切到另一个工作区，打开**个人库**并挂载，即可检索刚共享的条目。
+
+在对话里也可以管理共享。用 `/knowledge share <entry-id>` 从原工作区复制条目的最新版本。用 `/knowledge mount` 或 `/knowledge unmount` 控制当前工作区能否检索个人库。条目更新后，再次共享即可复制新版本。
+
+如果收录时找不到证据，请提供公开的发布方逐字稿，逐字稿里的时间戳链接需要指向同一个 YouTube 视频。逐字稿获取或解析失败时，已保存的条目会保留。
+
+### 验证构建
+
+在已构建的 DSH 目录中运行 Web 集成测试和无密钥会话回放。集成测试覆盖资料收录、工作区隔离、共享和重启后的数据恢复。
+
+```sh
 pnpm run build:check
 pnpm run test:e2e packages/experimental/knowledge-library/tests/web.e2e.ts
 pnpm run test:snapshot -t knowledge-library
 ```
-
-构建完成后，在 DSH 根目录运行 `node apps/cli/lib/bin.js plugin --profile web add "link:$PWD/packages/experimental/knowledge-library" --offline --ignore-scripts`，再用 `node apps/cli/lib/bin.js web` 启动。收录公开 YouTube 视频时，可同时提供带时间戳的发布方逐字稿，例如 [Red Fridge Society 工作坊](https://fridgeatx.com/fridgeside/optimize-your-website-for-ai-search-an-aeo-geo-workshop/)。
-
-在左侧打开**知识库**并选择工作区。可搜索标题、主张或证据，打开条目查看历史版本与带时间戳的原始证据。点击**共享最新版本到个人库**可复制条目及其证据。在另一个工作区切到**个人库**并挂载后，即可查看所共享的条目。
-
-你可以询问本次更新内容，也可以查看条目的旧版本。用 `/knowledge share <entry-id>` 将审阅后的条目及当前证据复制到个人库。分别在各工作区执行 `/knowledge mount` 或 `/knowledge unmount`，控制是否检索个人库。要共享后续版本，在原工作区重新运行共享命令。
 
 -----
 
