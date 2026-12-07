@@ -1,0 +1,7 @@
+- id: web-fetch-http
+  config:
+    maxBodyChars: 600000
+
+- insert:
+    - id: knowledge-library
+      name: '@deepseek-ai/dsh-knowledge-library'

@@ -1,0 +1,9 @@
+version: 1
+scenario: knowledge-library
+profile: headless
+composition: knowledge-library
+recording: authored
+permission: workspace-write
+header:
+  class: knowledge-library
+  pin: true

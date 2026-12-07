@@ -1,0 +1,19 @@
+- id: llm-deepseek
+  disabled: true
+- id: web
+  config: { fetchProvider: knowledge-fixture }
+- insert:
+    - id: llm-replay
+      name: '@deepseek-ai/dsh-llm-replay'
+      config:
+        providers:
+          - id: deepseek-official
+            name: DeepSeek
+            models:
+              - id: deepseek-v4-flash
+    - id: workspace
+      name: '@deepseek-ai/dsh-workspace'
+    - id: knowledge-library
+      name: '../../../packages/experimental/knowledge-library/lib/index.js'
+    - id: knowledge-library-fixture
+      name: './knowledge-fixture.mjs'

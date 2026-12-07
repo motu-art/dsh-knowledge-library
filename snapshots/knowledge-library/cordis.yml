@@ -1,0 +1,9 @@
+- id: web
+  config: { fetchProvider: knowledge-fixture }
+- insert:
+    - id: workspace
+      name: '@deepseek-ai/dsh-workspace'
+    - id: knowledge-library
+      name: '../../../packages/experimental/knowledge-library/lib/index.js'
+    - id: knowledge-library-fixture
+      name: './knowledge-fixture.mjs'
