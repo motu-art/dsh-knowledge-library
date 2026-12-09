@@ -1,0 +1,26 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="art.motu.knowledgecapture"
+    android:versionCode="2"
+    android:versionName="1.1.0">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
+    <uses-permission android:name="android.permission.RECORD_AUDIO" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PROJECTION" />
+    <queries>
+        <package android:name="com.ss.android.ugc.aweme" />
+        <package android:name="com.tencent.mm" />
+    </queries>
+    <application android:label="Motu 手机采集" android:allowBackup="false">
+        <activity android:name=".CaptureActivity" android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity>
+        <activity android:name=".ClipboardActivity" android:exported="true" android:permission="android.permission.DUMP" />
+        <service android:name=".CaptureService" android:exported="false"
+            android:foregroundServiceType="mediaProjection" />
+    </application>
+    <instrumentation android:name=".DouyinInspection"
+        android:targetPackage="art.motu.knowledgecapture" />
+</manifest>

@@ -19,6 +19,7 @@ it('persists cited knowledge and exposes only explicitly shared entries to mount
         '- id: hmr', '  disabled: true',
         '- id: web', '  config: { fetchProvider: knowledge-smoke }',
         '- insert:', `    - name: ${JSON.stringify(plugin)}`,
+        `      config: ${JSON.stringify({ android: { adbPath: join(root, 'missing-adb'), channelsPlayerPath: join(root, 'missing-player') } })}`,
         `    - name: ${JSON.stringify(fixture)}`,
         `      config: ${JSON.stringify({ root, reopen })}`, '',
       ].join('\n'))

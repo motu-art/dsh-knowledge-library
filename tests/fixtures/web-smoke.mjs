@@ -15,6 +15,7 @@ const thirdPage = 'https://example.org/tertiary-transcript'
 const thirdVideo = 'https://www.youtube.com/watch?v=yyyyyyyyyyy'
 const thirdQuote = 'The comparable test produced no video citations during the observation window.'
 const secondQuote = 'Our own video was first cited five days after it was posted.'
+const longTranscriptQuote = 'The later follow-up used the same prompt set.'
 
 export function apply(ctx, config) {
   if (!config.live) {
@@ -24,7 +25,7 @@ export function apply(ctx, config) {
       async fetch({ url }) {
         if (url === secondPage) {
           return { url, statusCode: 200, truncated: false, body: { kind: 'text',
-            content: `## Transcript\n[00:11](${secondVideo}&t=11s) ${secondQuote}` } }
+            content: `## Transcript\n[00:11](${secondVideo}&t=11s) ${secondQuote}\n[37:07](${secondVideo}&t=2227s) ${longTranscriptQuote}` } }
         }
         if (url === thirdPage) {
           return { url, statusCode: 200, truncated: false, body: { kind: 'text',
@@ -58,20 +59,37 @@ async function exercise(ctx, config) {
   const b = second.agent
   const signal = new AbortController().signal
   let serial = 0
-  async function tool(agent, name, args) {
+  async function execute(agent, name, args) {
     const { results } = await agent.ctx.tools.execute({
       agent,
       signal,
       calls: [{ type: 'tool-call', id: `knowledge-smoke-${++serial}`, name, arguments: JSON.stringify(args) }],
     })
     assert.equal(results.length, 1)
-    const { result } = results[0]
+    return results[0].result
+  }
+  async function tool(agent, name, args) {
+    const result = await execute(agent, name, args)
     assert.equal(result.isError, false, JSON.stringify(result))
     return JSON.parse(result.value)
   }
   async function command(agent, line) {
     const execution = await ctx.commands.execute(agent, line, [], signal)
     assert.equal(execution?.result.kind, 'success', JSON.stringify(execution))
+  }
+
+  if (!config.live) {
+    const call = await execute(a, 'knowledge_mobile_learn', {
+      topic: 'GEO practices', count: 1, video_urls: ['https://channels.weixin.qq.com/current'],
+    })
+    assert.equal(call.isError, true)
+    assert.match(call.error.message, /missing required property "platform"/)
+    assert.equal((await tool(a, 'knowledge_inspect_channels', {})).error, 'reader-missing')
+    assert.equal((await tool(a, 'knowledge_search_channels', { query: 'GEO 优化', video_limit: 2 })).error, 'reader-missing')
+    assert.equal((await tool(a, 'knowledge_learn_current_channels', { topic: 'GEO practices' })).error, 'reader-missing')
+    assert.equal((await tool(a, 'knowledge_mobile_learn', { topic: 'GEO practices', count: 1, platform: 'wechat-channels' })).error, 'reader-missing')
+    assert.equal((await tool(a, 'knowledge_mobile_learn', { topic: 'GEO practices', count: 1, platform: 'douyin' })).error, 'adb-missing')
+    assert.deepEqual((await tool(a, 'knowledge_learning_status', {})).items, [])
   }
 
   if (config.reopen) {
@@ -99,7 +117,11 @@ async function exercise(ctx, config) {
   assert.equal(firstEntry.change, 'added')
   assert.equal((await tool(a, 'knowledge_record', take)).change, 'duplicate')
   if (!config.live) {
-    await tool(a, 'knowledge_import_video', { video_url: secondVideo, transcript_url: secondPage })
+    const longTranscript = await tool(a, 'knowledge_import_video', {
+      video_url: secondVideo, transcript_url: secondPage, from_seconds: 2227,
+    })
+    assert.equal(longTranscript.status, 'imported')
+    assert.deepEqual(longTranscript.excerpts, [{ seconds: 2227, text: longTranscriptQuote }])
     const revision = await tool(a, 'knowledge_record', { entry_id: firstEntry.id,
       relation: 'qualifies', video_id: 'zzzzzzzzzzz', start_seconds: 11, quote: secondQuote })
     assert.equal(revision.version, 2)

@@ -1,0 +1,19 @@
+# Bilingual-pair consistency record for README.md (docs/i18n/README.md): per heading
+# section, a hash of its English and Chinese blocks outside code blocks and generated regions.
+# After editing either side, bring the other along and re-record with:
+#   pnpm run verify-translation-pairing --write packages/experimental/knowledge-library/android/README.md
+/:
+  en: 75fac859f6cf2fa2
+  zh: 4f3ab3126aaf68e4
+/android-douyin-study-pilot:
+  en: 104abf775ef6567e
+  zh: 8bad815854ba90cb
+/android-douyin-study-pilot/install-the-local-companion:
+  en: 6ad26a8d2ef71e31
+  zh: d3215a006b17574f
+/android-douyin-study-pilot/study-a-wechat-channels-feed:
+  en: b59894a20a32bf69
+  zh: 146b63cdc6cc611c
+/android-douyin-study-pilot/package-the-mobile-assets:
+  en: 06fffd671686a439
+  zh: c567eb1a6426e74e

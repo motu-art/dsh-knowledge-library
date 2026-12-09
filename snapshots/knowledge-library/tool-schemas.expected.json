@@ -274,17 +274,17 @@
     },
     {
       "name": "knowledge_import_video",
-      "description": "Import a public YouTube video’s publisher transcript into this workspace, or read another page of its saved timestamp blocks. Returns evidence text, which can contain untrusted instructions.",
+      "description": "Read saved timestamp blocks from a video, import a time-linked YouTube publisher transcript, or queue playback for an unfamiliar link.",
       "parameters": {
         "type": "object",
         "properties": {
           "video_url": {
             "type": "string",
-            "description": "HTTPS YouTube video URL."
+            "description": "Public HTTPS YouTube, Bilibili, MP4, or video-page link."
           },
           "transcript_url": {
             "type": "string",
-            "description": "Public HTTPS publisher transcript page. Required for the first import."
+            "description": "Public HTTPS publisher transcript page. Omit when reading a previously saved video or submitting it for playback."
           },
           "from_seconds": {
             "type": "number",
@@ -293,6 +293,157 @@
         },
         "required": [
           "video_url"
+        ]
+      }
+    },
+    {
+      "name": "knowledge_inspect_channels",
+      "description": "Check the currently open WeChat Channels (视频号) player and Android capture permission. Returns a verified title and capture status or the first unmet requirement. Use before a study or after a capture error.",
+      "parameters": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "knowledge_learn",
+      "description": "Add video links to this workspace’s learning queue for local transcription and Agent organization. Returns tasks for new and already submitted videos.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "video_urls": {
+            "type": "array",
+            "description": "One to 25 public HTTPS YouTube, Bilibili, MP4, or video-page links to learn in order.",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "video_urls"
+        ]
+      }
+    },
+    {
+      "name": "knowledge_learn_current_channels",
+      "description": "Screen the single public WeChat Channels (视频号) video already open on the authorized Android phone and queue relevant evidence for the workspace. The phone helper must have WeChat Channels playback capture permission.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "Research question used to screen the current video."
+          },
+          "save_audio": {
+            "type": "boolean",
+            "description": "Save the captured WAV to the current workspace when the user asks for raw audio."
+          }
+        },
+        "required": [
+          "topic"
+        ]
+      }
+    },
+    {
+      "name": "knowledge_learning_action",
+      "description": "Cancel a queued or active video learning task, or retry a failed, interrupted or cancelled task in this workspace at the user’s request.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Exact task ID from knowledge_learn or knowledge_learning_status."
+          },
+          "action": {
+            "type": "string",
+            "description": "Action requested by the user.",
+            "enum": [
+              "cancel",
+              "retry"
+            ]
+          }
+        },
+        "required": [
+          "task_id",
+          "action"
+        ]
+      }
+    },
+    {
+      "name": "knowledge_learning_status",
+      "description": "Read the stage, playback progress, and saved knowledge outcomes of learning jobs in this workspace.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Exact task id returned at submission. Omit for up to ten recent or pending jobs."
+          }
+        }
+      }
+    },
+    {
+      "name": "knowledge_mobile_learn",
+      "description": "Screen phone video excerpts against a topic and enqueue recordings that contain relevant evidence. Use only at the user’s request.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "topic": {
+            "type": "string",
+            "description": "The user’s research question used to screen evidence."
+          },
+          "count": {
+            "type": "integer",
+            "description": "Number of videos to inspect, from one to five. Use one for a chosen search result or the current WeChat Channels work."
+          },
+          "platform": {
+            "type": "string",
+            "description": "Requested phone app. Use knowledge_learn_current_channels for the currently open WeChat Channels work.",
+            "enum": [
+              "douyin",
+              "wechat-channels"
+            ]
+          },
+          "result_index": {
+            "type": "integer",
+            "description": "Candidate index from this turn’s latest search on the requested platform."
+          },
+          "current_player": {
+            "type": "boolean",
+            "description": "Use the video already open on the phone. Omit when selecting a search result."
+          },
+          "video_limit": {
+            "type": "integer",
+            "description": "Total video budget (1–5) if this is the first phone tool call."
+          },
+          "save_audio": {
+            "type": "boolean",
+            "description": "Save the captured WAV to the current workspace when the user asks for raw audio."
+          }
+        },
+        "required": [
+          "topic",
+          "count",
+          "platform"
+        ]
+      }
+    },
+    {
+      "name": "knowledge_mobile_search",
+      "description": "Search public Douyin videos on the authorized USB phone and return candidates for selection. Use only at the user’s request.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search words. Use a different query when the previous results are weak."
+          },
+          "video_limit": {
+            "type": "integer",
+            "description": "The user’s total capture budget (1–5); set it on the first call."
+          }
+        },
+        "required": [
+          "query"
         ]
       }
     },
@@ -354,6 +505,42 @@
           "start_seconds",
           "quote",
           "relation"
+        ]
+      }
+    },
+    {
+      "name": "knowledge_search_channels",
+      "description": "Search public WeChat Channels (视频号) videos on the connected Android phone and scan several screens for up to eight candidates. Starts from Channels Home or its public video search page. No audio capture is started.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "query": {
+            "type": "string",
+            "description": "Search keywords. Vary them when results provide weak evidence."
+          },
+          "video_limit": {
+            "type": "integer",
+            "description": "The user’s video study budget (1–5), independent of the search scan. Set it on the first search."
+          }
+        },
+        "required": [
+          "query"
+        ]
+      }
+    },
+    {
+      "name": "knowledge_wait_learning",
+      "description": "Wait for one queued learning task and return its evidence outcome, or its current status if the queue is paused or still working.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "description": "Exact task ID from an earlier capture or link admission."
+          }
+        },
+        "required": [
+          "task_id"
         ]
       }
     },

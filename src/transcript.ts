@@ -1,33 +1,12 @@
 /** Extracts and validates timestamped evidence from public YouTube transcript pages. */
 
 import TurndownService from 'turndown'
+import { videoLink } from './video-links.ts'
 
 /** A publisher transcript block anchored to a time in its source video. */
 export interface TranscriptSegment {
   readonly seconds: number
   readonly text: string
-}
-
-/**
- * Parse the ID of a supported YouTube video URL, including a watch deep link.
- * @param url - public video URL supplied by the user or quoted in a transcript.
- * @returns The video ID, or undefined for unsupported URLs.
- */
-export function videoId(url: string): string | undefined {
-  let parsed: URL
-  try {
-    parsed = new URL(url)
-  } catch {
-    // Invalid user input has no video identity.
-    return undefined
-  }
-  if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.port) return undefined
-  const host = parsed.hostname
-  const id = host === 'youtu.be' ? parsed.pathname.slice(1)
-    : ['www.youtube.com', 'youtube.com', 'm.youtube.com'].includes(host)
-      ? parsed.pathname === '/watch' ? parsed.searchParams.get('v') : /^\/(?:shorts|live)\/([^/]+)$/.exec(parsed.pathname)?.[1]
-      : undefined
-  return id && /^[\w-]{11}$/.test(id) ? id : undefined
 }
 
 /**
@@ -54,7 +33,9 @@ export function parseTranscript(markdown: string, id: string): TranscriptSegment
   const segments = new Map<number, string>()
   for (const [index, anchor] of anchors.entries()) {
     const [, timestamp, href] = anchor
-    if (timestamp === undefined || href === undefined || videoId(href) !== id) continue
+    if (timestamp === undefined || href === undefined) continue
+    const link = videoLink(href)
+    if (link?.kind !== 'youtube' || link.youtubeId !== id) continue
     const seconds = timestamp.split(':').reduce((total, piece) => total * 60 + Number(piece), 0)
     const target = new URL(href)
     if (Number(/^(\d+)s?$/.exec(target.searchParams.get('t') ?? '')?.[1]) !== seconds) continue

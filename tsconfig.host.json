@@ -38,6 +38,18 @@
     },
     {
       "path": "../../typert/protocol"
+    },
+    {
+      "path": "../speech-to-text"
+    },
+    {
+      "path": "../../llm/llm"
+    },
+    {
+      "path": "../../core/agent-default-model"
+    },
+    {
+      "path": "../../attachment/attachment"
     }
   ],
   "files": [
@@ -45,6 +57,18 @@
     "src/remote.ts",
     "src/store.ts",
     "src/transcript.ts",
-    "src/types.ts"
+    "src/types.ts",
+    "src/playback.ts",
+    "src/learning.ts",
+    "src/organize.ts",
+    "src/keyframes.ts",
+    "src/review.ts",
+    "src/video-links.ts",
+    "src/video-source.ts",
+    "src/android-device.ts",
+    "src/channels-search.ts",
+    "src/mobile-study.ts",
+    "src/mobile-transcript.ts",
+    "src/mobile-setup.ts"
   ]
 }

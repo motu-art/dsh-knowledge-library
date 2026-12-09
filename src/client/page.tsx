@@ -1,10 +1,15 @@
 /** Knowledge collection browser with workspace selection and revision evidence. */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { ChangeEvent } from 'react'
+import { videoCitation } from '../video-links.ts'
 import { Button, Input } from '@deepseek-ai/dsh-client-ui-primitives/client'
 import type { InjectFace, PropsLocale, PropsRuntime } from '@deepseek-ai/dsh-client-ui-slots/client'
 import type { TypertClientRemote } from '@deepseek-ai/dsh-typert-protocol'
 import css from './page.module.css'
+import { LearningPanel, timestamp } from './learning.tsx'
+import type { StartStudy } from './learning.tsx'
+import type { FollowLearning } from './learning.tsx'
+import type { LearningId } from '../types.ts'
 
 type Api = TypertClientRemote['knowledgeLibrary']
 type DetailRequest = Parameters<Api['detail']>[0]
@@ -63,8 +68,13 @@ function PageButtons({ back, next, change, t }: {
  * @param props - locale and library action surface of the main panel.
  * @returns Workspace picker and selected collection.
  */
-export function LibraryPage({ api, t }: PropsRuntime<'main'> & InjectFace<{ api: Api }> & PropsLocale<'knowledge.library'>) {
+export function LibraryPage({ api, followLearning, startStudy, t }: PropsRuntime<'main'> & InjectFace<{ api: Api; followLearning: FollowLearning; startStudy: StartStudy }> & PropsLocale<'knowledge.library'>) {
   const [selected, setSelected] = useState<WorkspaceId>()
+  const [view, setView] = useState<'entries' | 'learning'>('entries')
+  const [entry, setEntry] = useState<EntryId>()
+  const [recording, setRecording] = useState<LearningId>()
+  const openEntry = (id: EntryId): void => { setEntry(id); setView('entries') }
+  const openRecording = (id: LearningId): void => { setRecording(id); setView('learning') }
   const [revision, setRevision] = useState(0)
   const reload = useCallback(() => { setRevision(value => value + 1) }, [])
   const request = useCallback((signal: AbortSignal) => api.workspaces(signal), [api])
@@ -75,22 +85,33 @@ export function LibraryPage({ api, t }: PropsRuntime<'main'> & InjectFace<{ api:
     <header className={css.header}>
       <h1>{t('title')}</h1>
       {workspace && <label className={css.field}>{t('workspace')}
-        <select aria-label={t('workspace')} value={workspace.id} onChange={(event) => { setSelected(items.find(item => item.id === event.target.value)?.id) }}>
+        <select aria-label={t('workspace')} value={workspace.id} onChange={(event) => { setEntry(undefined); setRecording(undefined); setSelected(items.find(item => item.id === event.target.value)?.id) }}>
           {items.map(item => <option key={item.id} value={item.id}>{item.title}</option>)}
         </select>
       </label>}
     </header>
     {result.status !== 'loaded' ? <LoadFeedback status={result.status} retry={reload} t={t} />
-      : workspace ? <Collection key={workspace.id} workspaceId={workspace.id} api={api} t={t} />
+      : workspace ? <>
+        <div className={css.views} role="group" aria-label={t('libraryViews')}>
+          <Button aria-pressed={view === 'entries'} variant={view === 'entries' ? 'primary' : 'ghost'}
+            onClick={() => { setEntry(undefined); setView('entries') }}>{t('entriesTitle')}</Button>
+          <Button aria-pressed={view === 'learning'} variant={view === 'learning' ? 'primary' : 'ghost'}
+            onClick={() => { setView('learning') }}>{t('learningTitle')}</Button>
+        </div>
+        {view === 'entries' && <Collection key={`entries:${workspace.id}`} workspaceId={workspace.id} api={api} t={t} entry={entry} openRecording={openRecording} />}
+        {view === 'learning' && <LearningPanel key={`learning:${workspace.id}`} workspaceId={workspace.id} api={api} follow={followLearning} startStudy={startStudy} openEntry={openEntry} initialSelection={recording} t={t} />}
+      </>
         : <div className={css.empty}><p>{t('noWorkspace')}</p><Button onClick={reload}>{t('refresh')}</Button></div>}
   </main>
 }
 
-function Collection({ workspaceId, api, t }: { workspaceId: WorkspaceId; api: Api; t: Copy }) {
+function Collection({ workspaceId, api, t, entry, openRecording }: {
+  workspaceId: WorkspaceId; api: Api; t: Copy; entry: EntryId | undefined; openRecording: (id: LearningId) => void
+}) {
   const [scope, setScope] = useState<Scope>('workspace')
   const [query, setQuery] = useState('')
   const [offset, setOffset] = useState(0)
-  const [selection, choose] = useState<Choice>()
+  const [selection, choose] = useState<Choice | undefined>(entry === undefined ? undefined : { id: entry, offset: 0 })
   const [revision, setRevision] = useState(0)
   const [mutation, setMutation] = useState<'pending' | 'failed' | number>()
   const pending = useRef<AbortController | null>(null)
@@ -167,24 +188,20 @@ function Collection({ workspaceId, api, t }: { workspaceId: WorkspaceId; api: Ap
       <section className={css.detail} aria-label={t('evidence')}>
         {selection && (scope === 'workspace' || info?.mounted) ? <EntryDetail t={t} api={api}
           workspaceId={workspaceId} scope={scope} selection={selection} choose={choose} revision={revision} refresh={refresh}
-          share={mutation === 'pending' ? undefined : shareLatest} />
+          openRecording={openRecording} share={mutation === 'pending' ? undefined : shareLatest} />
           : <p className={css.empty}>{t('chooseEntry')}</p>}
       </section>
     </div>
   </>
 }
 
-function timestamp(seconds: number): string {
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`
-}
-
-function secureLink(value: string): string | undefined {
-  if (!URL.canParse(value)) return undefined
+function secureLink(value: string | undefined): string | undefined {
+  if (!value || !URL.canParse(value)) return undefined
   const url = new URL(value)
   return url.protocol === 'https:' && !url.username && !url.password ? url.href : undefined
 }
 
-function EntryDetail({ t, api, workspaceId, scope, selection, choose, revision, refresh, share }: {
+function EntryDetail({ t, api, workspaceId, scope, selection, choose, revision, refresh, share, openRecording }: {
   t: Copy
   api: Api
   workspaceId: WorkspaceId
@@ -194,6 +211,7 @@ function EntryDetail({ t, api, workspaceId, scope, selection, choose, revision, 
   revision: number
   refresh: () => void
   share?: ((id: EntryId) => void) | undefined
+  openRecording: (id: LearningId) => void
 }) {
   const request = useCallback((signal: AbortSignal) => api.detail({ workspaceId, scope, ...selection }, signal),
     [api, workspaceId, scope, selection])
@@ -221,15 +239,22 @@ function EntryDetail({ t, api, workspaceId, scope, selection, choose, revision, 
     {value.background && <><h3>{t('background')}</h3><p>{value.background}</p></>}
     <h3>{t('evidence')}</h3>
     <ol className={css.evidence}>{value.evidence.map((proof, index) => {
-      const transcript = secureLink(proof.transcriptUrl)
-      const watch = new URL('https://www.youtube.com/watch')
-      watch.searchParams.set('v', proof.videoId)
-      watch.searchParams.set('t', `${proof.seconds}s`)
+      const transcript = proof.playback ? undefined : secureLink(proof.transcriptUrl)
+      const source = secureLink(proof.url)
+      const watch = source && videoCitation(source, proof.seconds)
+      const frame = source && proof.frameSeconds !== undefined ? videoCitation(source, proof.frameSeconds) : undefined
+      const recording = proof.learningId
       return <li key={selection.offset + index}>
         <small>{t(proof.relation)}</small>
         <blockquote>{proof.quote}</blockquote>
         <div className={css.actions}>
-          <a href={watch.href} target="_blank" rel="noreferrer">{t('watch', { time: timestamp(proof.seconds) })}</a>
+          {watch && <a href={watch.href} target="_blank" rel="noreferrer">
+            {t(watch.capture ? 'mobileCitation' : watch.seeks ? 'watch' : 'sourceAtTime', { time: timestamp(proof.seconds, true) })}</a>}
+          {!source && <small>{t('learningRecordingTime', { time: timestamp(proof.seconds, true) })}</small>}
+          {recording && <Button onClick={() => { openRecording(recording) }}>{t('learningOpenRecording')}</Button>}
+          {proof.playback && <small>{t('automaticTranscript')}</small>}
+          {frame && proof.frameSeconds !== undefined && <a href={frame.href} target="_blank" rel="noreferrer">
+            {t(frame.capture ? 'mobileFrame' : frame.seeks ? 'frameWatch' : 'frameSourceAtTime', { time: timestamp(proof.frameSeconds) })}</a>}
           {transcript && <a href={transcript} target="_blank" rel="noreferrer">{t('transcript')}</a>}
         </div>
       </li>

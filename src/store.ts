@@ -1,29 +1,49 @@
 /** Durable, workspace-scoped knowledge collections and evidence revisions. */
 
 import { createHash } from 'node:crypto'
+import { AttachmentId } from '@deepseek-ai/dsh-attachment'
 import { brandString } from '@deepseek-ai/dsh-brand'
 import type { Domain } from '@deepseek-ai/dsh-storage-domain'
 import { defineDomain, domainTable } from '@deepseek-ai/dsh-storage-domain'
 import type { WorkspaceId } from '@deepseek-ai/dsh-workspace'
 import { z } from 'zod'
 import { normalizeQuote } from './transcript.ts'
-import type { EntryId } from './types.ts'
+import { mobileCitationUrl, videoLink } from './video-links.ts'
+import type { EntryId, LearningId } from './types.ts'
+
+const pixelSize = z.object({ width: z.number().int().positive(), height: z.number().int().positive() })
+const storedFrame = z.object({
+  seconds: z.number().int().nonnegative(),
+  attachment: pixelSize.extend({
+    attachmentId: z.string().min(1).max(256).transform(AttachmentId),
+    mediaType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']),
+    bytes: z.number().int().positive(),
+  }),
+})
 
 const sourceSchema = z.object({
   id: z.string(),
-  url: z.string(),
-  transcriptUrl: z.string(),
-  transcript: z.array(z.object({ seconds: z.number().int().nonnegative(), text: z.string() })),
-})
+  url: z.string().optional(),
+  transcriptUrl: z.string().optional(),
+  playback: z.literal(true).optional(),
+  playbackRate: z.union([z.literal(1), z.literal(1.5)]).optional(),
+  keyframes: z.array(storedFrame).max(8).optional(),
+  transcript: z.array(z.object({ seconds: z.number().nonnegative(), endSeconds: z.number().nonnegative().optional(), text: z.string() })
+    .refine(block => block.endSeconds === undefined || block.endSeconds >= block.seconds)),
+}).refine(source => source.url !== undefined && source.transcriptUrl !== undefined
+  || (source.id.startsWith('wechat-channels:') && source.playback === true && source.url === undefined && source.transcriptUrl === undefined))
 const evidenceSchema = z.object({
   videoId: z.string(),
-  url: z.string(),
-  transcriptUrl: z.string(),
-  seconds: z.number().int().nonnegative(),
+  url: z.string().optional(),
+  transcriptUrl: z.string().optional(),
+  playback: z.literal(true).optional(),
+  seconds: z.number().nonnegative(),
+  frameSeconds: z.number().int().nonnegative().optional(),
   quote: z.string(),
   relation: z.enum(['supports', 'qualifies', 'contradicts', 'retells']),
   originalVideoId: z.string().optional(),
-})
+}).refine(proof => proof.url !== undefined && proof.transcriptUrl !== undefined
+  || (proof.videoId.startsWith('wechat-channels:') && proof.playback === true && proof.url === undefined && proof.transcriptUrl === undefined))
 const entrySchema = z.object({
   id: z.string().regex(/^[a-f0-9]{20}$/).transform(value => brandString<EntryId>(value)),
   topic: z.string(),
@@ -33,10 +53,36 @@ const entrySchema = z.object({
   version: z.number().int().positive(),
   evidence: z.array(evidenceSchema).min(1),
 })
+const learningChangeSchema = z.object({
+  id: entrySchema.shape.id,
+  title: z.string(),
+  kind: z.enum(['added', 'supplemented', 'duplicate', 'review']),
+})
+const attemptSchema = z.object({
+  status: z.enum(['failed', 'cancelled', 'interrupted']),
+  at: z.number(),
+  issue: z.string().optional(),
+})
+const learningTaskSchema = z.object({
+  id: z.uuid().transform(value => brandString<LearningId>(value)),
+  videoId: z.string().regex(/^(?:[\w-]{11}|bilibili:BV[a-zA-Z0-9]{10}:[1-9]\d*|(?:web|douyin|wechat-channels):[a-f0-9]{64})$/),
+  videoUrl: z.string().refine(url => !!(videoLink(url) ?? mobileCitationUrl(url))).optional(),
+  title: z.string(),
+  status: z.enum(['queued', 'playing', 'organizing', 'completed', 'failed', 'cancelled', 'interrupted']),
+  updatedAt: z.number(),
+  origin: z.string().optional(),
+  model: z.object({ provider: z.string(), model: z.string() }).optional(),
+  priorAttempts: z.array(attemptSchema),
+  changes: z.array(learningChangeSchema).optional(),
+  rejected: z.array(z.object({ title: z.string().max(150), seconds: z.number().nonnegative(), reason: z.string().max(240) })).max(12).optional(),
+  issue: z.string().optional(),
+})
+const learningSchema = z.object({ paused: z.boolean(), tasks: z.array(learningTaskSchema) })
 const collectionSchema = z.object({
   mounted: z.boolean().default(false),
   sources: z.array(sourceSchema).default([]),
   entries: z.array(entrySchema).default([]),
+  learning: learningSchema.default(() => ({ paused: false, tasks: [] })),
 })
 
 /** The transcript and immutable claim evidence retained by a collection. */
@@ -45,6 +91,8 @@ export type Source = z.infer<typeof sourceSchema>
 export type Entry = z.infer<typeof entrySchema>
 /** Evidence from an already imported video segment. */
 export type Evidence = z.infer<typeof evidenceSchema>
+/** One durable source learning task and its previous attempts. */
+export type LearningTask = z.infer<typeof learningTaskSchema>
 /** One workspace collection or the personal collection. */
 export type Collection = z.infer<typeof collectionSchema>
 /** Storage namespace used by the opt-in Knowledge Library plugin. */
@@ -59,13 +107,14 @@ export class KnowledgeError extends Error {
   /**
    * @param code - stable rejection reason.
    * @param message - recovery guidance.
+   * @param options - diagnostic cause, when supplied by a dependency.
    */
-  constructor(readonly code: string, message: string) {
-    super(message)
+  constructor(readonly code: string, message: string, options?: ErrorOptions) {
+    super(message, options)
   }
 }
 
-const emptyCollection: Readonly<Collection> = { mounted: false, sources: [], entries: [] }
+const emptyCollection: Readonly<Collection> = { mounted: false, sources: [], entries: [], learning: { paused: false, tasks: [] } }
 
 /** Single writer for the entire open library. Each operation commits one collection record. */
 export class Library {
@@ -185,7 +234,30 @@ export function recordEvidence(
 }
 
 /**
- * Resolve a verbatim quote to one stored timestamp block.
+ * Show a captured excerpt with up to five adjacent speech blocks without changing the saved transcript.
+ * @param source - video containing the original timestamped transcript.
+ * @param segment - original block at the displayed citation time.
+ * @returns The original block or its text with contiguous mobile speech appended.
+ */
+export function transcriptExcerpt(source: Source, segment: Source['transcript'][number]): Source['transcript'][number] {
+  if (!source.id.startsWith('douyin:') && !source.id.startsWith('wechat-channels:')) return segment
+  const start = source.transcript.indexOf(segment)
+  let previous = segment
+  let text = segment.text
+  for (const next of source.transcript.slice(start + 1, start + 6)) {
+    const adjacent = previous.endSeconds === undefined
+      ? next.seconds - previous.seconds <= 3
+      : next.seconds - previous.endSeconds <= 1
+    if (next.seconds <= previous.seconds || !adjacent) break
+    const separator = previous.endSeconds !== undefined && /^\p{Script=Han}/u.test(next.text) ? '' : ' '
+    text += separator + next.text
+    previous = next
+  }
+  return { seconds: segment.seconds, text: normalizeQuote(text) }
+}
+
+/**
+ * Resolve a verbatim quote that starts in the saved timestamp block.
  * @param current - workspace collection from which the proof must originate.
  * @param input - evidence request containing a claimed video, timestamp, and excerpt.
  * @returns Verified excerpt and provenance, carrying the requested relationship.
@@ -197,11 +269,19 @@ export function verifyEvidence(
   const source = current.sources.find(item => item.id === input.videoId)
   const segment = source?.transcript.find(item => item.seconds === input.seconds)
   const quote = normalizeQuote(input.quote)
-  if (!source || !segment || quote.length < 12 || quote.length > 400 || !segment.text.includes(quote)) {
+  if (!source || !segment || quote.length < 12 || quote.length > 400) {
     throw new KnowledgeError('evidence-mismatch', 'Use a verbatim 12–400 character excerpt from the imported timestamp block in this workspace.')
+  }
+  const excerpt = transcriptExcerpt(source, segment)
+  const start = excerpt.text.indexOf(quote)
+  if (start < 0 || (excerpt !== segment && start >= normalizeQuote(segment.text).length)) {
+    throw new KnowledgeError('evidence-mismatch', `The quote does not begin in the ${input.seconds}s block. Copy the exact wording and use the timestamp of the block containing its first words.`)
   }
   if (input.relation === 'retells' && input.originalVideoId === input.videoId) {
     throw new KnowledgeError('retelling-self', 'Choose a different video as the original for a retelling.')
   }
-  return { ...input, quote, url: source.url, transcriptUrl: source.transcriptUrl }
+  if (input.frameSeconds !== undefined && !source.keyframes?.some(frame => frame.seconds === input.frameSeconds)) {
+    throw new KnowledgeError('evidence-frame-mismatch', 'Choose a keyframe saved for this video.')
+  }
+  return { ...input, quote, ...(source.url && { url: source.url, transcriptUrl: source.transcriptUrl }), ...(source.playback && { playback: true }) }
 }
