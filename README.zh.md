@@ -1,19 +1,27 @@
 ---
-description: "DeepSeek Harness 知识库插件，支持带时间戳的视频证据、历史版本及跨工作区共享。"
+description: "在 DeepSeek Harness 中学习抖音、微信视频号、YouTube、B 站和网页视频，将转写和带时间戳的证据整理入库。"
 kind: "package-bundle"
 ---
 
-# @deepseek-ai/dsh-knowledge-library
+# DSH 知识库
 
 [English](README.md) | 中文
 
 ## 概述
 
-在 DeepSeek Harness（DSH）的对话中收录公开 YouTube 逐字稿，再从 Web 左侧的**知识库**核查证据。内置 GEO Skill 可将逐字摘录整理成带来源和时间戳的主张。每个已注册的工作区默认拥有自己的私有库。
+在 DeepSeek Harness（DSH）中学习公开视频。给 Agent 一个主题，它就能通过连接的 Android 手机在**抖音和微信视频号**搜索、比较结果并按需换关键词。也可以粘贴视频链接，或直接学习手机上正在播放的视频号作品。
 
-- 搜索标题、主张或证据。打开条目可查看历史版本，也能直接跳到原视频的对应时间。
-- 将审阅过的版本共享到个人库。在另一个工作区挂载个人库后，即可查看共享条目。
-- 浏览、检索和管理已保存的知识可直接在 DSH Web 完成。通过对话收录和整理新资料前，需要先配置模型。
+插件在本机转写播放音频。Agent 提炼主张，用逐字摘录和已采集的关键帧校验证据，再将有依据的结论和时间戳保存到工作区私有库。可以在学习历史回看资料和处理结果，也可以把审阅过的条目共享到个人库，供其他工作区挂载检索。
+
+| 渠道 | 如何开始 |
+| --- | --- |
+| **抖音** | 连接 Android 手机，给 Agent 一个主题，搜索并筛选公开视频。 |
+| **微信视频号** | 按主题搜索，或学习当前公开作品。没有原片链接时，也能回看已保存的转写和关键帧。 |
+| **YouTube** | 粘贴公开视频链接。长视频也可提供带原片时间戳的公开发布方逐字稿。 |
+| **B 站** | 粘贴公开视频链接，也可指定具体分 P。 |
+| **网页视频与 MP4** | 粘贴含单个可见播放器的网页地址，或直接使用 MP4 链接。 |
+
+[从手机学习](#phone-study) · [通过链接学习](#learn-from-links)
 
 ## 目录
 
@@ -31,7 +39,7 @@ kind: "package-bundle"
 
 ### 构建与启用
 
-在本仓库根目录执行以下命令。构建目标为 DSH `0.2.3-alpha.4`，使用 Node.js `^24.22.3 || >=26.13.1` 和 pnpm `11.28.5`。
+在本仓库根目录构建 `@deepseek-ai/dsh-knowledge-library` 插件。构建目标为 DSH `0.2.3-alpha.4`，使用 Node.js `^24.22.3 || >=26.13.1` 和 pnpm `11.28.5`。
 
 ```sh
 git clone https://github.com/deepseek-ai/deepseek-harness.git ../dsh-knowledge-build
@@ -44,6 +52,24 @@ node apps/cli/lib/bin.js plugin --profile web add "link:$PWD/packages/experiment
 node apps/cli/lib/bin.js web
 ```
 
+<a id="phone-study"></a>
+### 学习抖音和微信视频号
+
+打开**知识库 → 学习**，选好工作区和手机渠道，再检查 USB 连接。两个渠道共用同一个 Android 采集助手，需要 Android 10 或更新版本、USB 调试和播放音频采集授权。微信视频号使用 macOS 播放器识别工具，并需要在主微信中播放。具体步骤见对应渠道的安装指引。 [Android 连接与采集指南](android/README.zh.md)
+
+在抖音填写学习主题。在视频号选择「按主题搜索」或「学习当前作品」。点击「开始学习」会打开所选工作区的 DSH 对话。也可以在对话中发送 `/phone-topic-study 在抖音找具体的 GEO 效果监测方法` 或 `/phone-topic-study 从当前视频号作品学习 GEO 实操经验`。
+
+Agent 会比较可见的搜索结果，按需换关键词，并选择公开作品进行采集。每轮学习在手机上确认一次 Android 采集授权。在学习历史中打开任务，可检查转写、已采集的关键帧和已保留的原片链接。视频号的录制证据也可从工作区的学习历史打开。
+
+<a id="learn-from-links"></a>
+### 通过链接学习视频
+
+在 Profile 补丁中将 `knowledge-library.playback.executablePath` 设为独立 Chromium 的可执行文件路径。在**知识库 → 学习**选择 YouTube、B 站、网页视频或 MP4 直链，并粘贴公开 HTTPS 链接。也可以在工作区对话中发起同样的请求。系统按视频身份去重，B 站各分 P 单独识别。
+
+浏览器默认以 1.5 倍速播放。将 `playback.playbackRate` 设为 1 可使用原速。引用沿用原片时间轴。YouTube 和 B 站可跳到引用时间，MP4 使用媒体片段时间，普通网页显示原页地址和时间点。屏幕演示可保存画面不同的关键帧。将 `playback.captureKeyframes` 设为 false 可仅保留转写。
+
+两个入口共用工作区的学习队列。打开任务可查看播放进度、整理状态、历史尝试和已保存的条目。可以暂停后续任务、取消任务或从已保存的转写重试。开始学习前需配置可用的模型。
+
 ### 试用 GEO 示例
 
 1. 在已注册的工作区里新建对话，把[工作坊视频](https://www.youtube.com/watch?v=b_Fz1-fdNNE)和[发布方逐字稿](https://fridgeatx.com/fridgeside/optimize-your-website-for-ai-search-an-aeo-geo-workshop/)交给助手，请它保存一条 GEO 主张，并附原文摘录和时间戳。
@@ -53,14 +79,6 @@ node apps/cli/lib/bin.js web
 在对话里也可以管理共享。用 `/knowledge share <entry-id>` 从原工作区复制条目的最新版本。用 `/knowledge mount` 或 `/knowledge unmount` 控制当前工作区能否检索个人库。条目更新后，再次共享即可复制新版本。
 
 如果收录时找不到证据，请提供公开的发布方逐字稿，逐字稿里的时间戳链接需要指向同一个 YouTube 视频。逐字稿获取或解析失败时，已保存的条目会保留。
-
-在 Profile 补丁中将 `knowledge-library.playback.executablePath` 设为独立 Chromium 的可执行文件路径，即可收录公开的 HTTPS YouTube、B 站、网页视频或 MP4 链接。在**知识库 → 学习**选择工作区和渠道。点击「开始学习」后，会在该工作区的 DSH 对话中提交学习请求。视频号和抖音共用一个 Android 采集助手。Agent 可在抖音和视频号自行换关键词并选择公开搜索结果。视频号也支持学习当前打开的作品。各渠道都使用本地语音识别，与工作区对话共用学习队列和历史。链接按视频身份去重，B 站分 P 单独识别。
-
-打开任务可查看播放进度、整理状态、历史尝试和已保存条目的链接。B 站请粘贴目标分 P 的页面地址，或能跳转到该视频页的站内分享短链。YouTube 和 B 站引用请求跳到原片时间点，MP4 使用媒体片段时间，普通网页引用显示原页和时间点。可以暂停后续任务、取消任务或重试。重试会优先复用已保存的转写。对话提交使用该会话的模型，列表提交使用 Profile 的默认模型完成整理。
-
-[Android 抖音试用版](android/README.zh.md)通过已授权 USB 调试的 Android 手机收录播放内容。学习页的**手机连接与授权指引**提供连接步骤。点击**开始学习**会调用 `/phone-topic-study`。也可以在工作区对话发送 `/phone-topic-study 在抖音学习 GEO 的实操经验` 或 `/phone-topic-study 从当前视频号作品学习 GEO 实操经验`。视频号可从首页选择「按主题搜索」，也可以在工作区对话中直接提出搜索主题。已有作品时可选择「学习当前作品」。录制前，请在手机上确认视频号采集授权。Agent 先用 `knowledge_inspect_channels` 检查画面和采集权限，再用 `knowledge_learn_current_channels` 学习当前作品。若检查未通过，手机上的采集授权仍可用于下一次尝试。直接调用 `knowledge_mobile_learn` 时必须显式传入 `platform`。筛选通过的视频进入同一学习列表，保留录制片段转写、关键帧以及可用的抖音分享链接。
-
-视频默认以 1.5 倍速播放。将 `playback.playbackRate` 设为 1 可使用原速。进度和引用沿用原视频时间轴。口播部分转写为文本。有屏幕演示时，任务还会显示捕获的不同画面。将 `playback.captureKeyframes` 设为 false 可只保留转写。
 
 ### 验证构建
 

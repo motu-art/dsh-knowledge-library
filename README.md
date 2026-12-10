@@ -1,19 +1,27 @@
 ---
-description: "A DeepSeek Harness knowledge library for timestamped video sources, evidence history, and sharing across workspaces."
+description: "Study Douyin, WeChat Channels, YouTube, Bilibili, and web videos in DeepSeek Harness. Save knowledge with timestamped evidence."
 kind: "package-bundle"
 ---
 
-# @deepseek-ai/dsh-knowledge-library
+# DSH Knowledge Library
 
 English | [中文](README.zh.md)
 
 ## Summary
 
-Collect public YouTube transcripts in conversation and review their evidence in the **Knowledge library** sidebar of DeepSeek Harness (DSH) Web. The bundled GEO skill helps turn excerpts into claims with source timestamps. Each registered workspace starts with a private collection.
+Study public videos in DeepSeek Harness (DSH). Give the agent a topic and it can search **Douyin and WeChat Channels (视频号)** on a connected Android phone, compare results, and refine its search terms. You can also start from a video link or ask it to study the WeChat Channels video already open on the phone.
 
-- Search titles, claims, and evidence, or open an entry to inspect a previous revision and jump to its original video timestamp.
-- Share a reviewed revision to your personal library. Mount that library in another workspace when you want its shared entries to appear.
-- Browse, filter, and manage saved knowledge directly in DSH Web. To collect and organize a new source through chat, configure a model first.
+The plugin transcribes playback locally. The agent extracts claims, checks them against exact excerpts and any captured keyframes, and saves supported findings with timestamps in the workspace’s private library. Browse the learning history to review originals and results, or share a reviewed revision through a personal library mounted in other workspaces.
+
+| Channel | How to start |
+| --- | --- |
+| **Douyin** | Give the agent a topic to search public videos on a connected Android phone. |
+| **WeChat Channels** | Search by topic or study the current public video. Review saved transcript excerpts and keyframes even when an original link is unavailable. |
+| **YouTube** | Paste a public video link, or provide a public publisher transcript with timestamps for a long video. |
+| **Bilibili** | Paste a public video link or the address of a specific part (分 P). |
+| **Web video and MP4** | Paste the URL of a page with one visible video or a direct MP4 link. |
+
+[Study from a phone](#phone-study) · [Study from a link](#learn-from-links)
 
 ## Table of Contents
 
@@ -31,7 +39,7 @@ Collect public YouTube transcripts in conversation and review their evidence in 
 
 ### Build and enable
 
-Run these commands from this repository’s root. The build targets DSH `0.2.3-alpha.4` and uses Node.js `^24.22.3 || >=26.13.1` and pnpm `11.28.5`.
+Build the `@deepseek-ai/dsh-knowledge-library` plugin from this repository’s root. The build targets DSH `0.2.3-alpha.4` and uses Node.js `^24.22.3 || >=26.13.1` and pnpm `11.28.5`.
 
 ```sh
 git clone https://github.com/deepseek-ai/deepseek-harness.git ../dsh-knowledge-build
@@ -44,6 +52,24 @@ node apps/cli/lib/bin.js plugin --profile web add "link:$PWD/packages/experiment
 node apps/cli/lib/bin.js web
 ```
 
+<a id="phone-study"></a>
+### Study Douyin and WeChat Channels
+
+Open **Knowledge library → Learning**, select a workspace and phone channel, then check the USB connection. Both channels use one Android capture companion. Android 10 or newer, USB debugging, and playback capture approval are required. WeChat Channels uses the macOS player reader and the main WeChat app. Follow the setup steps for your channel. [Android setup and capture guide](android/README.md)
+
+Enter a topic for Douyin. In WeChat Channels, choose **Search by topic** or **Study current video**. **Start learning** opens a DSH conversation in the selected workspace. You can also start there by sending `/phone-topic-study Find practical GEO measurement methods on Douyin` or `/phone-topic-study Study the current WeChat Channels video for practical GEO techniques`.
+
+The agent compares visible search results, changes keywords when needed, and picks public videos to capture. Confirm Android playback capture once per study round. Open a task in the learning history to inspect the transcript, keyframes when available, and the source link when retained. Evidence for a WeChat Channels recording can be opened from the workspace history.
+
+<a id="learn-from-links"></a>
+### Study a video link
+
+Set `knowledge-library.playback.executablePath` to the path of a dedicated Chromium executable in the profile patch. Choose YouTube, Bilibili, Web video, or Direct MP4 in **Knowledge library → Learning** and paste public HTTPS links. The same request can start in a workspace conversation. Video identities are deduplicated, with each Bilibili part tracked separately.
+
+Browser playback runs at 1.5× by default. Set `playback.playbackRate` to 1 for normal speed. Citations use the original video time. YouTube and Bilibili citations seek to that time, MP4 citations use media fragments, and other webpage citations show the page URL and timestamp. For screen demonstrations, the task can keep distinct keyframes. Set `playback.captureKeyframes` to false for transcript-only imports.
+
+Both entry points use the same workspace learning queue. Open a task to check playback, organization progress, past attempts, and saved entries. You can pause the queue after the active task, cancel a task, or retry with a saved transcript where available. Configure a model before starting a study.
+
 ### Try the GEO example
 
 1. Open a registered workspace, then start a conversation. Give the agent the [workshop video](https://www.youtube.com/watch?v=b_Fz1-fdNNE) and its [publisher transcript](https://fridgeatx.com/fridgeside/optimize-your-website-for-ai-search-an-aeo-geo-workshop/). Ask it to save one GEO claim with an exact quote and a timestamp.
@@ -53,14 +79,6 @@ node apps/cli/lib/bin.js web
 The same sharing controls are available in conversation. Use `/knowledge share <entry-id>` to copy the latest saved revision from its original workspace. Use `/knowledge mount` or `/knowledge unmount` to control personal results in the current workspace. Share again when you want to copy a later revision.
 
 If collection cannot find evidence, provide a public publisher transcript with links to timestamps in the same YouTube video. The library keeps existing records when it cannot retrieve or parse the transcript.
-
-Set `knowledge-library.playback.executablePath` to an isolated Chromium executable in the profile patch to study public HTTPS YouTube, Bilibili, web video or MP4 links. In **Knowledge library → Learning**, select a workspace and choose a channel. **Start learning** opens a workspace conversation and sends the study request to its Agent. WeChat Channels and Douyin use the same Android companion. The Agent chooses search words and visible results on Douyin and WeChat Channels. WeChat Channels can also study the current public video. All channels use local speech recognition and share the learning queue and history with the workspace chat. Links are deduplicated by video identity and Bilibili part number.
-
-Open a task to see playback progress, organization status, previous attempts, and links to saved entries. Paste the address of the desired Bilibili part, or a Bilibili share link that redirects to that video page. YouTube and Bilibili citations request a seek to the cited timestamp. MP4 citations use media fragments. Other webpage citations show the original page and timestamp. Pause after the active task, cancel a task, or retry it. A retry reuses a saved transcript when available. The organizer uses the chat's model for chat submissions and the profile's default model for submissions from the list.
-
-The [Android Douyin pilot](android/README.md) captures playback from a USB-authorized Android phone. On the learning page, connection requirements are under **Phone setup and permissions**. **Start learning** invokes `/phone-topic-study`. You can also send `/phone-topic-study Study practical GEO techniques on Douyin` or `/phone-topic-study Study the current WeChat Channels video for practical GEO techniques` in a workspace conversation. For Channels topic search, open the Channels home and choose **Search by topic**, or ask for a topic in a workspace conversation. Select **Study current video** to use the work already playing. Confirm Android playback capture in the phone companion before recording. The Agent checks the visible work and capture permission with `knowledge_inspect_channels` before starting `knowledge_learn_current_channels`. An unsuccessful check leaves the phone's capture permission available for another attempt. Direct calls to `knowledge_mobile_learn` require `platform`. Selected recordings enter the same learning list with captured excerpts, a keyframe and the copied Douyin link when available.
-
-Videos play at 1.5× by default. Set `playback.playbackRate` to 1 for regular speed. Progress and citations use the original video time. Spoken footage is transcribed. For screen demonstrations, the task also displays distinct keyframes when captured. Set `playback.captureKeyframes` to false to keep only the transcript.
 
 ### Verify the build
 
