@@ -50,7 +50,7 @@ if (next === undefined || imports.includes(directory) || !importer.startsWith(` 
 const anchor = `\n  ${next}:\n`
 edits.set(lockPath, lock.replace(anchor, `\n${importer}${anchor}`))
 
-for (const path of ['src', 'locale', 'tests', 'README.md', 'README.zh.md', 'LICENSE', 'package.json',
+for (const path of ['src', 'locale', 'tests', 'android', 'README.md', 'README.zh.md', 'LICENSE', 'package.json',
   'cordis.patch.yml', 'tsconfig.json', 'tsconfig.host.json', 'tsconfig.client.json', 'tsdown.config.ts']) {
   cpSync(join(source, path), join(checkout, directory, path), { recursive: true, errorOnExist: true, force: false })
 }

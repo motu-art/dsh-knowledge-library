@@ -1,0 +1,74 @@
+name: Build knowledge library
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 35
+    steps:
+      - name: Check out the plugin
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: plugin
+          persist-credentials: false
+      - name: Check out the qualified DSH revision
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: deepseek-ai/deepseek-harness
+          ref: da0d9842537f4ce472691d53ad9467eaa5a0b0a8
+          path: dsh
+          persist-credentials: false
+      - uses: pnpm/action-setup@fc06bc1257f339d1d5d8b3a19a8cae5388b55320 # v5.0.0
+        with:
+          version: 11.28.5
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24.22.3
+          package-manager-cache: false
+      - name: Build and test the plugin
+        run: |
+          node plugin/scripts/stage-in-dsh.mjs dsh
+          cd dsh
+          pnpm install --frozen-lockfile
+          pnpm run build:artifacts
+          pnpm run build:check
+          pnpm run test:e2e packages/experimental/knowledge-library/tests/web.e2e.ts
+          pnpm run test:snapshot -t knowledge-library
+      - name: Package the candidate
+        run: |
+          export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-35/android.jar"
+          export ANDROID_BUILD_TOOLS="$ANDROID_HOME/build-tools/35.0.0"
+          if [[ ! -f "$ANDROID_JAR" || ! -x "$ANDROID_BUILD_TOOLS/apksigner" ]]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" "build-tools;35.0.0"
+          fi
+          export MOTU_ANDROID_TEST_KEYSTORE="$RUNNER_TEMP/knowledge-library-ci.jks"
+          bundle="dsh/packages/experimental/knowledge-library"
+          sh plugin/android/build-desktop-assets.sh "$bundle/lib/mobile" local-test
+          output="$GITHUB_WORKSPACE/candidate"
+          mkdir "$output"
+          pnpm -C "$bundle" pack --pack-destination "$output"
+          version="$(node -p 'require("./plugin/package.json").version')"
+          cd "$output"
+          mv "deepseek-ai-dsh-knowledge-library-$version.tgz" knowledge-library-candidate.tgz
+          tar -tzf knowledge-library-candidate.tgz > "$RUNNER_TEMP/archive-contents.txt"
+          for entry in lib/index.js lib/client.js cordis.patch.yml lib/mobile/channels-player lib/mobile/motu-knowledge-capture.apk; do
+            grep -Fx "package/$entry" "$RUNNER_TEMP/archive-contents.txt"
+          done
+          shasum -a 256 knowledge-library-candidate.tgz > SHA256SUMS
+          printf '%s\n' "$GITHUB_REF" > SOURCE_REF
+      - name: Upload candidate
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: knowledge-library-candidate-${{ github.run_attempt }}
+          path: candidate/
+          if-no-files-found: error
+          retention-days: 14

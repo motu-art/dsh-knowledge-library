@@ -150,4 +150,13 @@ Tool results append to the session. Enabling or disabling the plugin can change 
 
 To make a local installation archive, run `pnpm -C packages/experimental/knowledge-library pack` in the built DSH checkout.
 
+For a release, push the `v<package-version>` tag, then run **Build knowledge library** for that tag. Check out the tag on the signing Mac and run the command below with `RUN_ID` set to the successful Actions run ID. The Mac needs Node.js, the authenticated GitHub CLI, Xcode command-line tools, JDK 21, Android platform 35, and Android Build Tools 35.0.0. Set `JAVA_HOME`, `ANDROID_JAR`, and `ANDROID_BUILD_TOOLS` if the tools are in custom locations.
+
+```sh
+gh workflow run build-knowledge-library.yml --ref v0.2.3-alpha.4
+sh scripts/release-macos.sh v0.2.3-alpha.4 "$RUN_ID" "$HOME/Downloads/Motu releases"
+```
+
+The script loads the release password from the macOS login keychain, signs the Android companion, verifies its certificate, and uploads the plugin and SHA-256 checksum to a GitHub Release draft. Add `--prepare-only` to keep the verified files on the Mac for testing. Install the resulting `.tgz` in Motu under **Capability Center → Plugins → Add plugin** before publishing the draft. The public Actions workflow uses a temporary test key.
+
 </details>

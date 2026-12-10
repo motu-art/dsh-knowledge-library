@@ -150,4 +150,13 @@ pnpm run test:snapshot -t knowledge-library
 
 需要本地安装包时，在已构建的 DSH 检出目录运行 `pnpm -C packages/experimental/knowledge-library pack`。
 
+发布时，推送与包版本一致的 `v<包版本>` 标签，再为该标签运行 **Build knowledge library**。在签名 Mac 上检出该标签，将 `RUN_ID` 设为成功的 Actions 运行编号，再执行下面的命令。Mac 需要 Node.js、已登录的 GitHub CLI、Xcode 命令行工具、JDK 21、Android Platform 35 和 Android Build Tools 35.0.0。工具装在自定义目录时，可以设置 `JAVA_HOME`、`ANDROID_JAR` 和 `ANDROID_BUILD_TOOLS`。
+
+```sh
+gh workflow run build-knowledge-library.yml --ref v0.2.3-alpha.4
+sh scripts/release-macos.sh v0.2.3-alpha.4 "$RUN_ID" "$HOME/Downloads/Motu releases"
+```
+
+脚本从 macOS 登录钥匙串读取发布密码，签名 Android 助手并校验证书，再把插件和 SHA-256 校验值上传到 GitHub Release 草稿。加上 `--prepare-only` 可把校验过的文件留在 Mac 上测试。发布草稿前，可在 Motu 的**能力中心 → 插件 → 添加插件**安装生成的 `.tgz` 验收。公开 Actions 工作流使用临时测试密钥。
+
 </details>
