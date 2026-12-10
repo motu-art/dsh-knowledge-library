@@ -3,12 +3,20 @@ import type { Transcript } from '@deepseek-ai/dsh-experimental-speech-to-text/ty
 import { KnowledgeError } from './store.ts'
 import type { Source } from './store.ts'
 
+type TimedTranscript = Transcript & {
+  readonly segments?: readonly {
+    readonly startSeconds: number
+    readonly endSeconds: number
+    readonly text: string
+  }[]
+}
+
 /**
  * Use the recognizer's recording-relative timing for each original excerpt.
  * @param result - recognition result for a continuous, verified recording.
  * @returns Timestamped excerpts in the same order as the audio.
  */
-export function mobileTranscript(result: Transcript): Source['transcript'] {
+export function mobileTranscript(result: TimedTranscript): Source['transcript'] {
   if (!result.text.trim()) return []
   if (!result.segments?.length) {
     throw new KnowledgeError('local-asr-timestamps-required', '请更新本地语音识别组件。手机学习需要带语音时间戳的转写。')

@@ -53,6 +53,7 @@ jobs:
           export MOTU_ANDROID_TEST_KEYSTORE="$RUNNER_TEMP/knowledge-library-ci.jks"
           bundle="dsh/packages/experimental/knowledge-library"
           sh plugin/android/build-desktop-assets.sh "$bundle/lib/mobile" local-test
+          xcrun lipo "$bundle/lib/mobile/channels-player" -verify_arch arm64 x86_64
           output="$GITHUB_WORKSPACE/candidate"
           mkdir "$output"
           pnpm -C "$bundle" pack --pack-destination "$output"

@@ -68,7 +68,7 @@ node -e '
 for entry in lib/index.js lib/client.js cordis.patch.yml lib/mobile/channels-player lib/mobile/motu-knowledge-capture.apk; do
   [ -s "$source_package/$entry" ] || fail "Candidate file missing: $entry"
 done
-xcrun lipo -verify_arch arm64 x86_64 "$source_package/lib/mobile/channels-player"
+xcrun lipo "$source_package/lib/mobile/channels-player" -verify_arch arm64 x86_64
 
 export JAVA_HOME="${JAVA_HOME:-$(/usr/libexec/java_home -v 21)}"
 export ANDROID_JAR="${ANDROID_JAR:-${ANDROID_HOME:-$HOME/Library/Android/sdk}/platforms/android-35/android.jar}"
